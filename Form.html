@@ -1,0 +1,184 @@
+// ...existing code...
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Product - Submit Form</title>
+    <style>
+      body { font-family: Arial, sans-serif; max-width: 900px; margin: 24px auto; padding: 0 16px; }
+      form { display: grid; gap: 12px; margin-top: 12px; }
+      label { font-weight: 600; }
+      input[type="text"], input[type="number"], textarea, select { width: 100%; padding: 8px; box-sizing: border-box; }
+      .row { display:flex; gap:12px; }
+      .row > * { flex:1; }
+      #preview { max-width: 180px; max-height: 180px; display:block; margin-top:8px; object-fit:cover; border:1px solid #ccc; }
+      .btn { padding: 10px 14px; cursor:pointer; }
+      .success { color: green; }
+      pre { background:#f6f6f6; padding:12px; overflow:auto; }
+    </style>
+</head>
+<body>
+<h1>Products</h1>
+
+<!-- existing image kept for reference -->
+<img src="tt.jpg" width="150" height="150" alt="logo">
+
+<form id="productForm">
+  <label for="name">Product name *</label>
+  <input id="name" name="name" type="text" required placeholder="e.g. Wireless Mouse">
+
+  <div class="row">
+    <div>
+      <label for="price">Price (INR) *</label>
+      <input id="price" name="price" type="number" step="10" min="0" required>
+    </div>
+    <div>
+      <label for="quantity">Quantity *</label>
+      <input id="quantity" name="quantity" type="number" min="0" value="1" required>
+    </div>
+  </div>
+
+  <label for="category">Category</label>
+  <select id="category" name="category">
+    <option value="">-- select --</option>
+    <option>Electronics</option>
+    <option>Books</option>
+    <option>Clothing</option>
+    <option>Home</option>
+  </select>
+
+  <label for="desc">Description</label>
+  <textarea id="desc" name="description" rows="4" placeholder="Short product description"></textarea>
+
+  <label for="image">Product image</label>
+  <input id="image" name="image" type="file" accept="image/*">
+  <img id="preview" alt="Image preview" style="display:none">
+
+  <div>
+    <button class="btn" type="submit">Submit Product</button>
+    <button class="btn" type="button" id="downloadJson">Download Submissions</button>
+  </div>
+
+  <div id="message" aria-live="polite"></div>
+</form>
+
+<h2>Last submission (client-side)</h2>
+<pre id="lastOutput">No submissions yet.</pre>
+
+<script>
+  const form = document.getElementById('productForm');
+  const preview = document.getElementById('preview');
+  const imageInput = document.getElementById('image');
+  const message = document.getElementById('message');
+  const lastOutput = document.getElementById('lastOutput');
+
+  // show image preview when selected
+  imageInput.addEventListener('change', () => {
+    const file = imageInput.files && imageInput.files[0];
+    if (!file) { preview.style.display = 'none'; preview.src = ''; return; }
+    const reader = new FileReader();
+    reader.onload = e => {
+      preview.src = e.target.result;
+      preview.style.display = 'block';
+    };
+    reader.readAsDataURL(file);
+  });
+
+  // load saved submissions (localStorage)
+  function loadSubmissions() {
+    try {
+      return JSON.parse(localStorage.getItem('submissions') || '[]');
+    } catch (e) { return []; }
+  }
+
+  function saveSubmission(obj) {
+    const arr = loadSubmissions();
+    arr.push(obj);
+    localStorage.setItem('submissions', JSON.stringify(arr));
+  }
+
+  function showLast(obj) {
+    lastOutput.textContent = JSON.stringify(obj, null, 2);
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    message.textContent = '';
+    message.className = '';
+
+    const fd = new FormData(form);
+    const product = {
+      name: fd.get('name')?.trim(),
+      price: parseFloat(fd.get('price')) || 0,
+      quantity: parseInt(fd.get('quantity')) || 0,
+      category: fd.get('category') || '',
+      description: fd.get('description') || '',
+      createdAt: new Date().toISOString()
+    };
+
+    // attach image as data URL (client-side)
+    const file = imageInput.files && imageInput.files[0];
+    if (file) {
+      product.imageName = file.name;
+      product.imageType = file.type;
+      // convert to base64 data URL
+      const dataUrl = await new Promise((res) => {
+        const r = new FileReader();
+        r.onload = () => res(r.result);
+        r.readAsDataURL(file);
+      });
+      product.imageDataUrl = dataUrl;
+    }
+
+    // basic validation
+    if (!product.name) {
+      message.textContent = 'Please enter product name.';
+      return;
+    }
+    if (product.price <= 0) {
+      message.textContent = 'Price must be greater than 0.';
+      return;
+    }
+
+    // Save locally
+    saveSubmission(product);
+    showLast(product);
+    message.textContent = 'Product submitted (saved to localStorage).';
+    message.className = 'success';
+    form.reset();
+    preview.style.display = 'none';
+    preview.src = '';
+
+    // Example: if you have a server endpoint, uncomment and adapt:
+    /*
+    try {
+      await fetch('/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(product)
+      });
+    } catch (err) {
+      console.error('send failed', err);
+    }
+    */
+  });
+
+  document.getElementById('downloadJson').addEventListener('click', () => {
+    const data = loadSubmissions();
+    const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'submissions.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  // show last saved submission on load
+  const subs = loadSubmissions();
+  if (subs.length) showLast(subs[subs.length - 1]);
+</script>
+</body>
+</html>
+// ...existing code...
